@@ -27,6 +27,8 @@ spec:
               value: "2.0.0"
           securityContext:
             runAsNonRoot: true
+            runAsUser: {{ .Values.common.runAsUser }}
+            runAsGroup: {{ .Values.common.runAsUser }}
             readOnlyRootFilesystem: true
             allowPrivilegeEscalation: false
             capabilities:

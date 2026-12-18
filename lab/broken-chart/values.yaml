@@ -14,6 +14,9 @@ image:
 common:
   # Every workload serves plain HTTP on this port.
   port: 8080
+  # The image's USER is the name "nonroot" (UID 65532 in its /etc/passwd). runAsNonRoot can only
+  # verify a numeric UID, so set it explicitly.
+  runAsUser: 65532
 
 backend:
   replicas: 1
