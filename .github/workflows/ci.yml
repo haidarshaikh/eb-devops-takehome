@@ -1,0 +1,129 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HELM_VERSION: v4.3.3
+  TRIVY_VERSION: v0.77.0 # avoid v0.69.4-v0.69.6 (CVE-2026-33634)
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+
+      - name: shellcheck
+        run: shellcheck setup.sh
+
+      - name: helm lint
+        run: helm lint chart
+
+      - name: chart render checks
+        run: |
+          set -euo pipefail
+          # usage: check <regex> <helm template args...>
+          check() { local re=$1; shift; grep -Eq "$re" <<<"$(helm template demo chart "$@")" \
+                      || { echo "::error::'$re' not rendered for: $*"; exit 1; }; }
+          check '^\s+replicas: 3$'   --set replicaCount=3
+          check 'APP_NAME: "zzz"'    --set config.appName=zzz
+          check 'VERSION: "1.10"'    --set-string config.version=1.10
+          check 'host: foo.example'  --set ingress.host=foo.example
+          # templates must not hardcode values that belong in values.yaml
+          if grep -rnE 'demo\.local|replicas: [0-9]|demo-service|0\.1\.0' chart/templates; then exit 1; fi
+
+      - name: unit tests
+        working-directory: service
+        run: python -m unittest discover -s tests -v
+
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      IMAGE: demo-service:${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: build image (runs the Dockerfile test stage)
+        run: docker build --provenance=false --sbom=false -t "$IMAGE" service/
+
+      - name: trivy image scan (fail on fixable HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: ${{ env.TRIVY_VERSION }}
+          image-ref: ${{ env.IMAGE }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: trivy config scan (chart)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: true
+          scan-type: config
+          scan-ref: chart
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+
+      - name: trivy config scan (Dockerfile)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          skip-setup-trivy: true
+          scan-type: config
+          scan-ref: service
+          severity: HIGH,CRITICAL
+          exit-code: "1"
+
+  e2e:
+    needs: [lint, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: ${{ env.HELM_VERSION }}
+      # install kind + kubectl only; setup.sh creates the "demo" cluster itself
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          version: v0.33.0
+          install_only: true
+
+      - name: setup.sh (first run)
+        run: ./setup.sh
+
+      - name: setup.sh (second run must also exit 0)
+        run: ./setup.sh
+
+      - name: curl through the ingress
+        run: |
+          curl -fsS -H 'Host: demo.local' http://127.0.0.1/
+          curl -fsS -H 'Host: demo.local' http://127.0.0.1/healthz
+
+      - name: debug on failure
+        if: failure()
+        run: |
+          kubectl get pods -A -o wide || true
+          kubectl -n demo describe pods || true
+          kubectl get events -A --sort-by=.lastTimestamp | tail -50 || true
