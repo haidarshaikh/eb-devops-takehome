@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "app.fullname" . }}
+  labels:
+    {{- include "app.labels" . | nindent 4 }}
+data:
+  # Keys match the env var names, so `kubectl patch cm ... {"data":{"APP_NAME":"x"}}` just works.
+  # toString + quote keep values like 1.10 as strings.
+  APP_NAME: {{ .Values.config.appName | toString | quote }}
+  VERSION: {{ .Values.config.version | toString | quote }}

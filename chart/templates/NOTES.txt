@@ -1,0 +1,12 @@
+{{ include "app.fullname" . }} is deployed in namespace {{ .Release.Namespace }}.
+{{- if .Values.ingress.enabled }}
+
+Try it:
+  curl -H 'Host: {{ .Values.ingress.host }}' http://localhost/
+{{- end }}
+
+Change the config live (pods pick it up without a restart):
+  kubectl -n {{ .Release.Namespace }} patch configmap {{ include "app.fullname" . }} --type merge -p '{"data":{"APP_NAME":"new-name"}}'
+
+Run the chart test:
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }}

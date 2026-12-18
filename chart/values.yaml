@@ -1,0 +1,35 @@
+# Pods in the Deployment.
+replicaCount: 2
+
+image:
+  # Must match what setup.sh builds and loads into kind.
+  repository: demo-service
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+# Rendered into the ConfigMap as APP_NAME / VERSION.
+config:
+  appName: demo-app
+  version: "0.1.0"
+  # The ConfigMap is also mounted here so the app sees `kubectl patch` without a restart.
+  mountPath: /etc/app/config
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: true
+  className: nginx
+  host: demo.local
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi
+
+# Extra pod annotations, merged with the chart's checksum/config.
+podAnnotations: {}
