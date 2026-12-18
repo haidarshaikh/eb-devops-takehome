@@ -83,12 +83,14 @@ metrics:
     APP_MODE: "api"
     APP_NAME: "metrics"
     VERSION: "2.0.0"
+  # The namespace LimitRange caps a container at 1 CPU; 2/4 was rejected at pod admission.
+  # Same footprint as the other api-mode workload (backend).
   resources:
     requests:
-      cpu: "2"
+      cpu: "50m"
       memory: "64Mi"
     limits:
-      cpu: "4"
+      cpu: "200m"
       memory: "128Mi"
 
 migrate:
