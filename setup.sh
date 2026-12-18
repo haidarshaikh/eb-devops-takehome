@@ -122,8 +122,16 @@ if helm list --kube-context "$CTX" -n "$NS" --pending -q 2>/dev/null | grep -qx 
 fi
 
 log "Installing chart as release '$RELEASE' in namespace '$NS'"
+# Helm 4 defaults to server-side apply. After a `kubectl patch` of the ConfigMap, kubectl
+# co-owns those fields and every later upgrade fails with a field-manager conflict.
+# Client-side apply (Helm 3 behaviour) lets the chart win again; later `--server-side=auto`
+# upgrades inherit this mode from the release. Helm 3 has no such flag, so add it only on v4.
+helm_apply=()
+[[ "$(helm version --template '{{.Version}}')" == v4* ]] && helm_apply=(--server-side=false)
+
 # The image-id annotation rolls the pods when the image content changes under the same tag.
 helm upgrade --install "$RELEASE" ./chart --kube-context "$CTX" -n "$NS" --create-namespace \
+  "${helm_apply[@]}" \
   --set-string "podAnnotations.image-id=${IMAGE_ID:0:12}" --wait --timeout 5m
 
 # ---------------------------------------------------------------- smoke test
