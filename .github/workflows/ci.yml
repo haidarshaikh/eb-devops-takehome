@@ -34,7 +34,7 @@ jobs:
         run: shellcheck setup.sh
 
       - name: helm lint
-        run: helm lint chart
+        run: helm lint --strict chart
 
       - name: chart render checks
         run: |
@@ -46,6 +46,8 @@ jobs:
           check 'APP_NAME: "zzz"'    --set config.appName=zzz
           check 'VERSION: "1.10"'    --set-string config.version=1.10
           check 'host: foo.example'  --set ingress.host=foo.example
+          check 'image: "r:t"'       --set image.repository=r --set image.tag=t
+          check 'cpu: 7m'            --set resources.requests.cpu=7m
           # templates must not hardcode values that belong in values.yaml
           if grep -rnE 'demo\.local|replicas: [0-9]|demo-service|0\.1\.0' chart/templates; then exit 1; fi
 
@@ -94,9 +96,18 @@ jobs:
           exit-code: "1"
 
   e2e:
+    name: "e2e (node image: ${{ matrix.node_image || 'kind default' }})"
     needs: [lint, image]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node_image:
+          - "" # kind's default node image
+          - kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+    env:
+      KIND_NODE_IMAGE: ${{ matrix.node_image }} # empty = setup.sh omits --image
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -120,6 +131,23 @@ jobs:
         run: |
           curl -fsS -H 'Host: demo.local' http://127.0.0.1/
           curl -fsS -H 'Host: demo.local' http://127.0.0.1/healthz
+
+      - name: ConfigMap change reaches every pod without a restart
+        run: |
+          set -euo pipefail
+          kubectl --context kind-demo -n demo patch configmap demo-app --type merge -p '{"data":{"APP_NAME":"ci-patched"}}'
+          # 6 consecutive responses must all show the new value (requests spread across the replicas)
+          for _ in $(seq 30); do
+            ok=0
+            for _ in $(seq 6); do
+              curl -fsS -H 'Host: demo.local' http://127.0.0.1/ | grep -q '"app": "ci-patched"' && ok=$((ok + 1))
+            done
+            [[ $ok -eq 6 ]] && { echo "all 6 responses show ci-patched"; exit 0; }
+            sleep 2
+          done
+          echo "::error::ConfigMap change not served by all pods within 60s"
+          curl -sS -H 'Host: demo.local' http://127.0.0.1/ || true
+          exit 1
 
       - name: debug on failure
         if: failure()
