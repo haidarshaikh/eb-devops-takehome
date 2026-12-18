@@ -1,0 +1,6 @@
+# Allowlist: only the app and its tests reach the build context.
+*
+!app/
+!tests/
+**/__pycache__
+**/*.pyc
