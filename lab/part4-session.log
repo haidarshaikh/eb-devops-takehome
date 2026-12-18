@@ -1,0 +1,507 @@
+Script started on 2026-12-19 01:41:17+05:30 [COMMAND="bash --noprofile --norc" TERM="xterm-256color" TTY="/dev/pts/2" COLUMNS="179" LINES="18"]
+[?2004hhaidarshaikh $ [7mkubectl config use-context kind-demo[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl config use-context kind-demo
+[?2004lSwitched to context "kind-demo".
+[?2004hhaidarshaikh $ [7m./scenario.sh up[27m./scenario.sh up
+[?2004l==> applying cluster environment (cluster-state/)
+namespace/debug-lab created
+Error from server (NotFound): error when creating "cluster-state/limits.yaml": namespaces "debug-lab" not found
+==> installing the broken chart
+Release "debug-lab" does not exist. Installing it now.
+Error: server-side apply failed for object debug-lab/migrate batch/v1, Kind=Job: Job.batch "migrate" is invalid: spec.template.spec.restartPolicy: Required value: valid values: "OnFailure", "Never"
+
+[2mhelm reported an error. That is not your machine misbehaving —[0m
+[2mit is part of the exercise. Read the error; it is evidence.[0m
+
+Lab is (partially) installed. Investigate with kubectl, fix the chart,
+re-run './scenario.sh up' to apply your fixes, and './scenario.sh verify'
+to check progress.
+[?2004hhaidarshaikh $ [7m./scenario.sh verify[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C./scenario.sh verify
+[?2004l==> verifying goal state in namespace debug-lab
+  [31mFAIL[0m  migrate Job has not completed (does it exist? did the chart even install cleanly?)
+  [31mFAIL[0m  deployment backend: 0/1 ready
+  [31mFAIL[0m  deployment gateway: 0/1 ready
+  [31mFAIL[0m  deployment worker: 0/1 ready
+  [31mFAIL[0m  deployment reporter: 0/1 ready
+  [31mFAIL[0m  deployment metrics: 0/1 ready
+  [32mPASS[0m  no pods in CrashLoopBackOff
+  [31mFAIL[0m  ServiceAccount debug-lab/reporter cannot list pods
+  [31mFAIL[0m  backend does not answer on http://backend:8080/healthz
+  [31mFAIL[0m  gateway /status does not report backend=ok
+  [31mFAIL[0m  reporter /report does not return a pod count
+
+[31m10 check(s) failing[0m, 1 passing. Keep digging — every failure is a symptom.
+[?2004hhaidarshaikh $ kubectl apply -f cluster-state/
+[?2004llimitrange/debug-lab-guardrails created
+namespace/debug-lab unchanged
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab get limitrange[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab get limitrange
+[?2004lNAME                   CREATED AT
+debug-lab-guardrails   2026-12-18T20:13:05Z
+[?2004hhaidarshaikh $ [7mhelm -n debug-lab status debug-lab[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Chelm -n debug-lab status debug-lab
+[?2004lNAME: debug-lab
+LAST DEPLOYED: Sat Dec 19 01:41:33 2026
+NAMESPACE: [36mdebug-lab[0m
+STATUS: [31mfailed[0m
+REVISION: 1
+DESCRIPTION: Release "debug-lab" failed: server-side apply failed for object debug-lab/migrate batch/v1, Kind=Job: Job.batch "migrate" is invalid: spec.template.spec.restartPolicy: Required value: valid values: "OnFailure", "Never"
+RESOURCES:
+==> v1/ServiceAccount
+NAME       AGE
+reporter   110s
+
+==> v1/Role
+NAME            CREATED AT
+reporter-read   2026-12-18T20:11:33Z
+
+==> v1/RoleBinding
+NAME            ROLE                 AGE
+reporter-read   Role/reporter-read   110s
+
+==> v1/Service
+NAME      TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)    AGE
+backend   ClusterIP   10.96.248.197   <none>        8080/TCP   110s
+gateway   ClusterIP   10.96.240.121   <none>   80/TCP   110s
+reporter   ClusterIP   10.96.13.91   <none>   8080/TCP   110s
+
+==> v1/Deployment
+NAME      READY   UP-TO-DATE   AVAILABLE   AGE
+backend   0/1     1            0           110s
+gateway   0/1   1     0     110s
+metrics   0/1   1     0     111s
+reporter   0/1   1     0     111s
+worker   0/1   1     0     111s
+
+==> v1/Pod(related)
+NAME                       READY   STATUS                       RESTARTS   AGE
+backend-7948fd6b4b-26m67   0/1     CreateContainerConfigError   0          110s
+gateway-5cbdcd4bf8-wlzsl   0/1   CreateContainerConfigError   0     111s
+metrics-547dccf75-7bwcx   0/1   CreateContainerConfigError   0     111s
+reporter-6f8bff6b8d-hj4zv   0/1   CreateContainerConfigError   0     111s
+worker-5fcd6b9b6b-x2rjg   0/1   CreateContainerConfigError   0     111s
+
+
+TEST SUITE: None
+NOTES:
+debug-lab installed into namespace debug-lab.
+
+Goal state:
+  * migrate Job: Completed
+  * backend, gateway, worker, reporter, metrics: all pods Running and 1/1 Ready
+  * gateway /status reports {"self":"ok","backend":"ok",...}
+
+Check your progress at any time:
+  ./scenario.sh verify
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab get deploy,rs,pods[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab get deploy,rs,pods
+[?2004lNAME                       READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/backend    0/1     1            0           118s
+deployment.apps/gateway    0/1     1            0           118s
+deployment.apps/metrics    0/1     1            0           118s
+deployment.apps/reporter   0/1     1            0           118s
+deployment.apps/worker     0/1     1            0           118s
+
+NAME                                  DESIRED   CURRENT   READY   AGE
+replicaset.apps/backend-7948fd6b4b    1         1         0       118s
+replicaset.apps/gateway-5cbdcd4bf8    1         1         0       118s
+replicaset.apps/metrics-547dccf75     1         1         0       118s
+replicaset.apps/reporter-6f8bff6b8d   1         1         0       118s
+replicaset.apps/worker-5fcd6b9b6b     1         1         0       118s
+
+NAME                            READY   STATUS                       RESTARTS   AGE
+pod/backend-7948fd6b4b-26m67    0/1     CreateContainerConfigError   0          118s
+pod/gateway-5cbdcd4bf8-wlzsl    0/1     CreateContainerConfigError   0          118s
+pod/metrics-547dccf75-7bwcx     0/1     CreateContainerConfigError   0          118s
+pod/reporter-6f8bff6b8d-hj4zv   0/1     CreateContainerConfigError   0          118s
+pod/worker-5fcd6b9b6b-x2rjg     0/1     CreateContainerConfigError   0          118s
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab get events --sort-by=.lastTimestamp | tail -25[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab get events --sort-by=.lastTimestamp | tail -25
+[?2004l2m3s        Normal    Scheduled           pod/backend-7948fd6b4b-26m67     Successfully assigned debug-lab/backend-7948fd6b4b-26m67 to demo-control-plane
+117s        Normal    Scheduled           pod/eb-verify-probe              Successfully assigned debug-lab/eb-verify-probe to demo-control-plane
+2m4s        Normal    ScalingReplicaSet   deployment/reporter              Scaled up replica set reporter-6f8bff6b8d from 0 to 1
+2m4s        Normal    ScalingReplicaSet   deployment/backend               Scaled up replica set backend-7948fd6b4b from 0 to 1
+2m4s        Normal    SuccessfulCreate    replicaset/metrics-547dccf75     Created pod: metrics-547dccf75-7bwcx
+2m4s        Normal    SuccessfulCreate    replicaset/backend-7948fd6b4b    Created pod: backend-7948fd6b4b-26m67
+2m4s        Normal    SuccessfulCreate    replicaset/reporter-6f8bff6b8d   Created pod: reporter-6f8bff6b8d-hj4zv
+2m4s        Normal    SuccessfulCreate    replicaset/worker-5fcd6b9b6b     Created pod: worker-5fcd6b9b6b-x2rjg
+2m4s        Normal    SuccessfulCreate    replicaset/gateway-5cbdcd4bf8    Created pod: gateway-5cbdcd4bf8-wlzsl
+2m4s        Normal    ScalingReplicaSet   deployment/gateway               Scaled up replica set gateway-5cbdcd4bf8 from 0 to 1
+2m4s        Normal    ScalingReplicaSet   deployment/worker                Scaled up replica set worker-5fcd6b9b6b from 0 to 1
+2m4s        Normal    ScalingReplicaSet   deployment/metrics               Scaled up replica set metrics-547dccf75 from 0 to 1
+117s        Normal    Created             pod/eb-verify-probe              Container created
+117s        Normal    Started             pod/eb-verify-probe              Container started
+117s        Normal    Pulled              pod/eb-verify-probe              Container image "busybox:1.36" already present on machine and can be accessed by the pod
+13s         Warning   Failed              pod/gateway-5cbdcd4bf8-wlzsl     Error: container has runAsNonRoot and image has non-numeric user (nonroot), cannot verify user is non-root (pod: "gateway-5cbdcd4bf8-wlzsl_debug-lab(f0a8d608-b8b7-4f1b-b0af-ad6e911b68b6)", container: gateway)
+13s         Normal    Pulled              pod/gateway-5cbdcd4bf8-wlzsl     Container image "docker.io/ebinterview/eb-debug-app:1.0.1" already present on machine and can be accessed by the pod
+8s          Normal    Pulled              pod/reporter-6f8bff6b8d-hj4zv    Container image "docker.io/ebinterview/eb-debug-app:1.0.1" already present on machine and can be accessed by the pod
+8s          Warning   Failed              pod/reporter-6f8bff6b8d-hj4zv    Error: container has runAsNonRoot and image has non-numeric user (nonroot), cannot verify user is non-root (pod: "reporter-6f8bff6b8d-hj4zv_debug-lab(9d40ddcb-f194-4b4b-9087-2e41b26b31ac)", container: reporter)
+8s          Warning   Failed              pod/backend-7948fd6b4b-26m67     Error: container has runAsNonRoot and image has non-numeric user (nonroot), cannot verify user is non-root (pod: "backend-7948fd6b4b-26m67_debug-lab(b34d6b77-e379-4022-8606-d472743daf06)", container: backend)
+8s          Normal    Pulled              pod/backend-7948fd6b4b-26m67     Container image "docker.io/ebinterview/eb-debug-app:1.0.1" already present on machine and can be accessed by the pod
+6s          Normal    Pulled              pod/worker-5fcd6b9b6b-x2rjg      Container image "docker.io/ebinterview/eb-debug-app:1.0.1" already present on machine and can be accessed by the pod
+6s          Warning   Failed              pod/worker-5fcd6b9b6b-x2rjg      Error: container has runAsNonRoot and image has non-numeric user (nonroot), cannot verify user is non-root (pod: "worker-5fcd6b9b6b-x2rjg_debug-lab(2802c0bb-d4be-4ff3-8ee7-2fee94f1dae9)", container: worker)
+5s          Warning   Failed              pod/metrics-547dccf75-7bwcx      Error: container has runAsNonRoot and image has non-numeric user (nonroot), cannot verify user is non-root (pod: "metrics-547dccf75-7bwcx_debug-lab(28ee0f5c-2d00-42d6-a751-ee01bd2d20a7)", container: metrics)
+5s          Normal    Pulled              pod/metrics-547dccf75-7bwcx      Container image "docker.io/ebinterview/eb-debug-app:1.0.1" already present on machine and can be accessed by the pod
+[?2004hhaidarshaikh $ [7mdocker pull docker.io/ebinterview/eb-debug-app:1.0.1[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cdocker pull docker.io/ebinterview/eb-debug-app:1.0.1
+[?2004l1.0.1: Pulling from ebinterview/eb-debug-app
+
+[1A[2Ka0a865287d07: Pulling fs layer [1B
+[1A[2Kad7fcb30079d: Pulling fs layer [1B
+[1A[2K2e4cf50eeb92: Pulling fs layer [1B
+[1A[2Kc36c4b61cfba: Pulling fs layer [1B
+[1A[2Ke1089d61b200: Pulling fs layer [1B
+[1A[2K0f8b424aa0b9: Pulling fs layer [1B
+[1A[2Kd557676654e5: Pulling fs layer [1B
+[1A[2Kd82bc7a76a83: Pulling fs layer [1B
+[1A[2K68e4cd60e60f: Pulling fs layer [1B
+[1A[2K0783a66ae749: Pulling fs layer [1B
+[1A[2Kefae86a3fb38: Pulling fs layer [1B
+[1A[2K6b72b81ed966: Pulling fs layer [1B
+[1A[2K6cdd517ba905: Pulling fs layer [1B[6A[2Kd82bc7a76a83: Download complete [6B[8A[2K0f8b424aa0b9: Download complete [8B[13A[2Ka0a865287d07: Downloading [====================>                              ]  1.049MB/2.552MB[13B[13A[2Ka0a865287d07: Downloading [====================>                              ]  1.049MB/2.552MB[13B[12A[2Kad7fcb30079d: Download complete [12B[13A[2Ka0a865287d07: Downloading [====================>                              ]  1.049MB/2.552MB[13B[12A[2Kad7fcb30079d: Pull complete [12B[13A[2Ka0a865287d07: Downloading [====================>                              ]  1.049MB/2.552MB[13B[13A[2Ka0a865287d07: Downloading [====================>                              ]  1.049MB/2.552MB[13B[13A[2Ka0a865287d07: Downloading [====================>                              ]  1.049MB/2.552MB[13B[13A[2Ka0a865287d07: Downloading [=========================================>         ]  2.097MB/2.552MB[13B[13A[2Ka0a865287d07: Downloading [=========================================>         ]  2.097MB/2.552MB[13B[11A[2K2e4cf50eeb92: Download complete [11B[13A[2Ka0a865287d07: Download complete [13B[11A[2K2e4cf50eeb92: Pull complete [11B[9A[2Ke1089d61b200: Download complete [9B[7A[2Kd557676654e5: Download complete [7B[4A[2K0783a66ae749: Download complete [4B[2A[2K6b72b81ed966: Download complete [2B[3A[2Kefae86a3fb38: Download complete [3B[10A[2Kc36c4b61cfba: Download complete [10B[5A[2K68e4cd60e60f: Download complete [5B[10A[2Kc36c4b61cfba: Extracting 1 s[10B[8A[2K0f8b424aa0b9: Pull complete [8B[9A[2Ke1089d61b200: Pull complete [9B[7A[2Kd557676654e5: Pull complete [7B[10A[2Kc36c4b61cfba: Pull complete [10B[5A[2K68e4cd60e60f: Pull complete [5B[6A[2Kd82bc7a76a83: Pull complete [6B[4A[2K0783a66ae749: Pull complete [4B[2A[2K6b72b81ed966: Pull complete [2B[3A[2Kefae86a3fb38: Pull complete [3B[1A[2K6cdd517ba905: Download complete [1B[1A[2K6cdd517ba905: Pull complete [1B[13A[2Ka0a865287d07: Pull complete [13BDigest: sha256:17f41698c10f5c18693339281b92d3cfef16d9fcffcad440a24e7ab19e05c443
+Status: Downloaded newer image for ebinterview/eb-debug-app:1.0.1
+docker.io/ebinterview/eb-debug-app:1.0.1
+[?2004hhaidarshaikh $ [7mdocker image inspect docker.io/ebinterview/eb-debug-app:1.0.1 --format 'User={{.Config.User}} Entrypoint={{.Config.Entrypoint}} Cmd={{.Config.Cmd}} Ports={{.Config.[27m[7mE[27m[7mxposedPorts}} Env={{.Config.Env}}'[27m[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cdocker image inspect docker.io/ebinterview/eb-debug-app:1.0.1 --format 'User={{.Config.User}} Entrypoint={{.Config.Entrypoint}} Cmd={{.Config.Cmd}} Ports={{.Config.ExposedPorts}} Env={{.Config.Env}}'
+[?2004lUser=nonroot Entrypoint=[/eb-debug-app] Cmd=[] Ports=map[8081/tcp:{}] Env=[PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt]
+[?2004hhaidarshaikh $ [7mcid=$(docker create docker.io/ebinterview/eb-debug-app:1.0.1)[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ccid=$(docker create docker.io/ebinterview/eb-debug-app:1.0.1)
+[?2004l[?2004hhaidarshaikh $ [7mdocker cp "$cid":/etc/passwd - | tar -xO | grep nonroot[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cdocker cp "$cid":/etc/passwd - | tar -xO | grep nonroot
+[?2004lnonroot:x:65532:65532:nonroot:/home/nonroot:/sbin/nologin
+[?2004hhaidarshaikh $ [7mdocker rm "$cid"[27mdocker rm "$cid"
+[?2004l38f3ce186b6827d49df62b82a50b215f64179a7683f3193a1a27ce93a37adc6c
+[?2004hhaidarshaikh $ [7mgit diff --stat[27mgit diff --stat
+[?2004l[?1049h[22;0;0t[?1h= lab/broken-chart/templates/backend.yaml     | 2 [32m++[m[m
+ lab/broken-chart/templates/gateway.yaml     | 2 [32m++[m[m
+ lab/broken-chart/templates/metrics.yaml     | 2 [32m++[m[m
+ lab/broken-chart/templates/migrate-job.yaml | 2 [32m++[m[m
+ lab/broken-chart/templates/reporter.yaml    | 2 [32m++[m[m
+ lab/broken-chart/templates/worker.yaml      | 2 [32m++[m[m
+ lab/broken-chart/values.yaml                | 3 [32m+++[m[m
+ 7 files changed, 15 insertions(+)[m
+[7m(END)[27m[K[K[?1l>[?1049l[23;0;0t[?2004hhaidarshaikh $ [7mgit diff -- broken-chart/values.yaml broken-chart/templates/backend.yaml[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cgit diff -- broken-chart/values.yaml broken-chart/templates/backend.yaml
+[?2004l[?1049h[22;0;0t[?1h=[1mdiff --git a/lab/broken-chart/templates/backend.yaml b/lab/broken-chart/templates/backend.yaml[m[m
+[1mindex 99938bd..47b840c 100644[m[m
+[1m--- a/lab/broken-chart/templates/backend.yaml[m[m
+[1m+++ b/lab/broken-chart/templates/backend.yaml[m[m
+[36m@@ -37,6 +37,8 @@[m [mspec:[m[m
+             timeoutSeconds: 3[m[m
+           securityContext:[m[m
+             runAsNonRoot: true[m[m
+[32m+[m[32m            runAsUser: {{ .Values.common.runAsUser }}[m[m
+[32m+[m[32m            runAsGroup: {{ .Values.common.runAsUser }}[m[m
+             readOnlyRootFilesystem: true[m[m
+             allowPrivilegeEscalation: false[m[m
+             capabilities:[m[m
+[1mdiff --git a/lab/broken-chart/values.yaml b/lab/broken-chart/values.yaml[m[m
+[1mindex 957713c..b184a94 100644[m[m
+[1m--- a/lab/broken-chart/values.yaml[m[m
+[1m+++ b/lab/broken-chart/values.yaml[m[m
+:[K[K[?1l>[?1049l[23;0;0t[?2004hhaidarshaikh $ [7m./scenario.sh up[27m./scenario.sh up
+[?2004l==> applying cluster environment (cluster-state/)
+limitrange/debug-lab-guardrails unchanged
+namespace/debug-lab unchanged
+==> installing the broken chart
+level=WARN msg="upgrade failed" name=debug-lab error="failed to create resource: server-side apply failed for object debug-lab/migrate batch/v1, Kind=Job: Job.batch \"migrate\" is invalid: spec.template.spec.restartPolicy: Required value: valid values: \"OnFailure\", \"Never\""
+Error: UPGRADE FAILED: failed to create resource: server-side apply failed for object debug-lab/migrate batch/v1, Kind=Job: Job.batch "migrate" is invalid: spec.template.spec.restartPolicy: Required value: valid values: "OnFailure", "Never"
+
+[2mhelm reported an error. That is not your machine misbehaving —[0m
+[2mit is part of the exercise. Read the error; it is evidence.[0m
+
+Lab is (partially) installed. Investigate with kubectl, fix the chart,
+re-run './scenario.sh up' to apply your fixes, and './scenario.sh verify'
+to check progress.
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab get pods[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab get pods
+[?2004lNAME                        READY   STATUS                       RESTARTS     AGE
+backend-6865788b54-mj9zn    0/1     Running                      0            6s
+backend-7948fd6b4b-26m67    0/1     CreateContainerConfigError   0            6m44s
+gateway-5cbdcd4bf8-wlzsl    0/1     CreateContainerConfigError   0            6m44s
+gateway-676cfd854-rqswg     0/1     Running                      0            6s
+metrics-547dccf75-7bwcx     0/1     CreateContainerConfigError   0            6m44s
+reporter-6f8bff6b8d-hj4zv   0/1     CreateContainerConfigError   0            6m44s
+reporter-74bf5fb96-x92xm    0/1     Running                      0            5s
+worker-5fcd6b9b6b-x2rjg     0/1     CreateContainerConfigError   0            6m44s
+worker-644f6d84cd-hdbt2     0/1     CrashLoopBackOff             1 (4s ago)   5s
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab get events --sort-by=.lastTimestamp | tail -20[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab get events --sort-by=.lastTimestamp | tail -20
+[?2004l11s         Normal    Started             pod/backend-6865788b54-mj9zn     Container started
+11s         Normal    Pulled              pod/reporter-74bf5fb96-x92xm     Container image "docker.io/ebinterview/eb-debug-app:1.0.1" already present on machine and can be accessed by the pod
+11s         Normal    Created             pod/reporter-74bf5fb96-x92xm     Container created
+11s         Normal    Started             pod/reporter-74bf5fb96-x92xm     Container started
+11s         Normal    SuccessfulCreate    replicaset/worker-644f6d84cd     Created pod: worker-644f6d84cd-hdbt2
+11s         Normal    SuccessfulCreate    replicaset/reporter-74bf5fb96    Created pod: reporter-74bf5fb96-x92xm
+11s         Normal    Created             pod/backend-6865788b54-mj9zn     Container created
+11s         Normal    ScalingReplicaSet   deployment/reporter              Scaled up replica set reporter-74bf5fb96 from 0 to 1
+11s         Normal    Started             pod/gateway-676cfd854-rqswg      Container started
+11s         Normal    Created             pod/gateway-676cfd854-rqswg      Container created
+11s         Normal    Pulled              pod/gateway-676cfd854-rqswg      Container image "docker.io/ebinterview/eb-debug-app:1.0.1" already present on machine and can be accessed by the pod
+10s         Normal    Pulled              pod/worker-644f6d84cd-hdbt2      Container image "docker.io/ebinterview/eb-debug-app:1.0.1" already present on machine and can be accessed by the pod
+10s         Warning   FailedCreate        replicaset/metrics-749f5448c9    Error creating: pods "metrics-749f5448c9-pzx7d" is forbidden: maximum cpu usage per Container is 1, but limit is 4
+10s         Normal    Created             pod/worker-644f6d84cd-hdbt2      Container created
+10s         Normal    Started             pod/worker-644f6d84cd-hdbt2      Container started
+8s          Warning   BackOff             pod/worker-644f6d84cd-hdbt2      Back-off restarting failed container worker in pod worker-644f6d84cd-hdbt2_debug-lab(1b0814cd-c7aa-494d-a633-0c3ebf60d557)
+5s          Warning   Unhealthy           pod/backend-6865788b54-mj9zn     Readiness probe failed: Get "http://10.244.0.26:8080/healthz": dial tcp 10.244.0.26:8080: connect: connection refused
+5s          Warning   Unhealthy           pod/reporter-74bf5fb96-x92xm     Readiness probe failed: Get "http://10.244.0.28:8080/healthz": dial tcp 10.244.0.28:8080: connect: connection refused
+5s          Warning   Unhealthy           pod/gateway-676cfd854-rqswg      Readiness probe failed: Get "http://10.244.0.27:8080/healthz": dial tcp 10.244.0.27:8080: connect: connection refused
+1s          Warning   FailedCreate        replicaset/metrics-749f5448c9    (combined from similar events): Error creating: pods "metrics-749f5448c9-xg7br" is forbidden: maximum cpu usage per Container is 1, but limit is 4
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab logs deploy/backend --tail=20[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab logs deploy/backend --tail=20
+[?2004lFound 2 pods, using pod/backend-6865788b54-mj9zn
+2026/12/18 20:18:12 eb-debug-app 2.0.0 starting: mode=api pod=backend-6865788b54-mj9zn listening on :8081 (image default is 8081; set PORT to override)
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab logs deploy/gateway --tail=20[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab logs deploy/gateway --tail=20
+[?2004lFound 2 pods, using pod/gateway-676cfd854-rqswg
+2026/12/18 20:18:12 eb-debug-app 2.0.0 starting: mode=gateway pod=gateway-676cfd854-rqswg listening on :8081 (image default is 8081; set PORT to override)
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab logs deploy/worker --previous --tail=30[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab logs deploy/worker --previous --tail=30
+[?2004lFound 2 pods, using pod/worker-644f6d84cd-hdbt2
+2026/12/18 20:20:52 FATAL: worker could not initialise its cache: mkdir /var/cache/app: read-only file system — the process needs a writable directory at /var/cache/app (mount a volume there, or set CACHE_DIR)
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab describe pod -l app=worker | sed -n '/Last State/,/Ready:/p'[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab describe pod -l app=worker | sed -n '/Last State/,/Ready:/p'
+[?2004l    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    1
+      Started:      Sat, 19 Dec 2026 01:50:52 +0530
+      Finished:     Sat, 19 Dec 2026 01:50:52 +0530
+    Ready:          False
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab describe pod -l app=worker | sed -n '/Last State/,/Ready:/p'[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab describe pod -l app=worker | sed -n '/Last State/,/Ready:/p'
+[?2004l    Last State:     Terminated
+      Reason:       Error
+      Exit Code:    1
+      Started:      Sat, 19 Dec 2026 01:50:52 +0530
+      Finished:     Sat, 19 Dec 2026 01:50:52 +0530
+    Ready:          False
+[?2004hhaidarshaikh $ [7mgit --no-pager log --oneline -3[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cgit --no-pager log --oneline -3
+[?2004l[33m31436d1[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m Give the lab worker a writable cache volume
+[33ma6789a7[m Set PORT for lab workloads to match probes and Services
+[33m8e75be4[m Set numeric runAsUser for lab workloads so runAsNonRoot can verify
+[?2004hhaidarshaikh $ [7mgit --no-pager show --stat HEAD~1 HEAD[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cgit --no-pager show --stat HEAD~1 HEAD
+[?2004l[33mcommit a6789a766ce97edd88946e1f9787c4541ae29bb0[m
+Author: haidarshaikh <haidarshaikh831@gmail.com>
+Date:   Sat Dec 19 01:52:43 2026 +0530
+
+    Set PORT for lab workloads to match probes and Services
+
+ lab/broken-chart/templates/backend.yaml  | 3 [32m+++[m
+ lab/broken-chart/templates/gateway.yaml  | 3 [32m+++[m
+ lab/broken-chart/templates/metrics.yaml  | 3 [32m+++[m
+ lab/broken-chart/templates/reporter.yaml | 3 [32m+++[m
+ lab/broken-chart/templates/worker.yaml   | 3 [32m+++[m
+ 5 files changed, 15 insertions(+)
+
+[33mcommit 31436d1487963a939ea2f93b63bf71abcbe6f3ad[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m
+Author: haidarshaikh <haidarshaikh831@gmail.com>
+Date:   Sat Dec 19 01:52:43 2026 +0530
+
+    Give the lab worker a writable cache volume
+
+ lab/broken-chart/templates/worker.yaml | 7 [32m+++++++[m
+ 1 file changed, 7 insertions(+)
+[?2004hhaidarshaikh $ [7m./scenario.sh up[27m./scenario.sh up
+[?2004l==> applying cluster environment (cluster-state/)
+limitrange/debug-lab-guardrails unchanged
+namespace/debug-lab unchanged
+==> installing the broken chart
+level=WARN msg="upgrade failed" name=debug-lab error="failed to create resource: server-side apply failed for object debug-lab/migrate batch/v1, Kind=Job: Job.batch \"migrate\" is invalid: spec.template.spec.restartPolicy: Required value: valid values: \"OnFailure\", \"Never\""
+Error: UPGRADE FAILED: failed to create resource: server-side apply failed for object debug-lab/migrate batch/v1, Kind=Job: Job.batch "migrate" is invalid: spec.template.spec.restartPolicy: Required value: valid values: "OnFailure", "Never"
+
+[2mhelm reported an error. That is not your machine misbehaving —[0m
+[2mit is part of the exercise. Read the error; it is evidence.[0m
+
+Lab is (partially) installed. Investigate with kubectl, fix the chart,
+re-run './scenario.sh up' to apply your fixes, and './scenario.sh verify'
+to check progress.
+[?2004hhaidarshaikh $ [7msleep 20; kubectl -n debug-lab get pods[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Csleep 20; kubectl -n debug-lab get pods
+[?2004lNAME                        READY   STATUS    RESTARTS   AGE
+backend-7584d7d4cb-vtcpl    1/1     Running   0          25s
+gateway-55d6bff944-dlsd7    0/1     Running   0          25s
+gateway-676cfd854-rqswg     0/1     Running   0          5m39s
+reporter-66cfdd58b6-fcj9c   0/1     Running   0          25s
+reporter-74bf5fb96-x92xm    0/1     Running   0          5m38s
+worker-765bd9bd4f-t2tw6     1/1     Running   0          24s
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab logs deploy/backend --tail=3[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab logs deploy/backend --tail=3
+[?2004l2026/12/18 20:23:41 GET /healthz -> 200 (from 10.244.0.1:34852)
+2026/12/18 20:23:46 GET /healthz -> 200 (from 10.244.0.1:34860)
+2026/12/18 20:23:51 GET /healthz -> 200 (from 10.244.0.1:55338)
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab logs deploy/gateway --tail=10[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab logs deploy/gateway --tail=10
+[?2004lFound 2 pods, using pod/gateway-676cfd854-rqswg
+2026/12/18 20:18:12 eb-debug-app 2.0.0 starting: mode=gateway pod=gateway-676cfd854-rqswg listening on :8081 (image default is 8081; set PORT to override)
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab logs deploy/reporter --tail=10[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab logs deploy/reporter --tail=10
+[?2004lFound 2 pods, using pod/reporter-74bf5fb96-x92xm
+2026/12/18 20:18:12 eb-debug-app 2.0.0 starting: mode=reporter pod=reporter-74bf5fb96-x92xm listening on :8081 (image default is 8081; set PORT to override)
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab get events --field-selector type=Warning --sort-by=.lastTimestamp | tail -8[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab get events --field-selector type=Warning --sort-by=.lastTimestamp | tail -8
+[?2004l77s         Warning   FailedCreate   replicaset/metrics-5b8dbb66d5   Error creating: pods "metrics-5b8dbb66d5-tlnb5" is forbidden: maximum cpu usage per Container is 1, but limit is 4
+76s         Warning   FailedCreate   replicaset/metrics-5b8dbb66d5   Error creating: pods "metrics-5b8dbb66d5-9m2qf" is forbidden: maximum cpu usage per Container is 1, but limit is 4
+76s         Warning   FailedCreate   replicaset/metrics-5b8dbb66d5   Error creating: pods "metrics-5b8dbb66d5-5x5lh" is forbidden: maximum cpu usage per Container is 1, but limit is 4
+75s         Warning   FailedCreate   replicaset/metrics-5b8dbb66d5   Error creating: pods "metrics-5b8dbb66d5-vmxgl" is forbidden: maximum cpu usage per Container is 1, but limit is 4
+63s         Warning   FailedCreate   replicaset/metrics-749f5448c9   (combined from similar events): Error creating: pods "metrics-749f5448c9-rxs8n" is forbidden: maximum cpu usage per Container is 1, but limit is 4
+35s         Warning   FailedCreate   replicaset/metrics-5b8dbb66d5   (combined from similar events): Error creating: pods "metrics-5b8dbb66d5-dws5j" is forbidden: maximum cpu usage per Container is 1, but limit is 4
+4s          Warning   Unhealthy      pod/reporter-66cfdd58b6-fcj9c   Readiness probe failed: HTTP probe failed with statuscode: 503
+4s          Warning   Unhealthy      pod/gateway-55d6bff944-dlsd7    Readiness probe failed: HTTP probe failed with statuscode: 503
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab logs -l app=gateway --prefix --tail=8[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab logs -l app=gateway --prefix --tail=8
+[?2004l[pod/gateway-55d6bff944-dlsd7/gateway] 2026/12/18 20:25:01 readiness failed: backend not reachable: GET http://backend.default.svc:8080/healthz: Get "http://backend.default.svc:8080/healthz": dial tcp: lookup backend.default.svc on 10.96.0.10:53: no such host
+[pod/gateway-55d6bff944-dlsd7/gateway] 2026/12/18 20:25:01 GET /healthz -> 503 (from 10.244.0.1:34406)
+[pod/gateway-55d6bff944-dlsd7/gateway] 2026/12/18 20:25:06 readiness failed: backend not reachable: GET http://backend.default.svc:8080/healthz: Get "http://backend.default.svc:8080/healthz": dial tcp: lookup backend.default.svc on 10.96.0.10:53: no such host
+[pod/gateway-55d6bff944-dlsd7/gateway] 2026/12/18 20:25:06 GET /healthz -> 503 (from 10.244.0.1:34412)
+[pod/gateway-55d6bff944-dlsd7/gateway] 2026/12/18 20:25:11 readiness failed: backend not reachable: GET http://backend.default.svc:8080/healthz: Get "http://backend.default.svc:8080/healthz": dial tcp: lookup backend.default.svc on 10.96.0.10:53: no such host
+[pod/gateway-55d6bff944-dlsd7/gateway] 2026/12/18 20:25:11 GET /healthz -> 503 (from 10.244.0.1:44248)
+[pod/gateway-55d6bff944-dlsd7/gateway] 2026/12/18 20:25:11 readiness failed: backend not reachable: GET http://backend.default.svc:8080/healthz: Get "http://backend.default.svc:8080/healthz": dial tcp: lookup backend.default.svc on 10.96.0.10:53: no such host
+[pod/gateway-55d6bff944-dlsd7/gateway] 2026/12/18 20:25:11 GET /healthz -> 503 (from 10.244.0.1:44260)
+[pod/gateway-676cfd854-rqswg/gateway] 2026/12/18 20:18:12 eb-debug-app 2.0.0 starting: mode=gateway pod=gateway-676cfd854-rqswg listening on :8081 (image default is 8081; set PORT to override)
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab logs -l app=reporter --prefix --tail=8[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab logs -l app=reporter --prefix --tail=8
+[?2004l[pod/reporter-66cfdd58b6-fcj9c/reporter] 2026/12/18 20:25:05 pod list failed: kubernetes API returned HTTP 403: {"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"pods is forbidden: User \"system:serviceaccount:debug-lab:reporter\" cannot list resource \"pods\" in API group \"\" in the namespace \"debug-lab\"","reason":"Forbidden","details":{"kind":"pods"},"code":403}
+[pod/reporter-66cfdd58b6-fcj9c/reporter] 2026/12/18 20:25:05 GET /healthz -> 503 (from 10.244.0.1:35284)
+[pod/reporter-66cfdd58b6-fcj9c/reporter] 2026/12/18 20:25:07 GET /healthz -> 503 (from 10.244.0.1:35288)
+[pod/reporter-66cfdd58b6-fcj9c/reporter] 2026/12/18 20:25:12 pod list failed: kubernetes API returned HTTP 403: {"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"pods is forbidden: User \"system:serviceaccount:debug-lab:reporter\" cannot list resource \"pods\" in API group \"\" in the namespace \"debug-lab\"","reason":"Forbidden","details":{"kind":"pods"},"code":403}
+[pod/reporter-66cfdd58b6-fcj9c/reporter] 2026/12/18 20:25:12 GET /healthz -> 503 (from 10.244.0.1:41068)
+[pod/reporter-66cfdd58b6-fcj9c/reporter] 2026/12/18 20:25:17 GET /healthz -> 503 (from 10.244.0.1:41074)
+[pod/reporter-66cfdd58b6-fcj9c/reporter] 2026/12/18 20:25:18 pod list failed: kubernetes API returned HTTP 403: {"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"pods is forbidden: User \"system:serviceaccount:debug-lab:reporter\" cannot list resource \"pods\" in API group \"\" in the namespace \"debug-lab\"","reason":"Forbidden","details":{"kind":"pods"},"code":403}
+[pod/reporter-66cfdd58b6-fcj9c/reporter] 2026/12/18 20:25:18 GET /healthz -> 503 (from 10.244.0.1:41090)
+[pod/reporter-74bf5fb96-x92xm/reporter] 2026/12/18 20:18:12 eb-debug-app 2.0.0 starting: mode=reporter pod=reporter-74bf5fb96-x92xm listening on :8081 (image default is 8081; set PORT to override)
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab get rolebinding reporter-read -o jsonpath='{.subjects}{"\n"}'[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab get rolebinding reporter-read -o jsonpath='{.subjects}{"\n"}'
+[?2004l[{"kind":"ServiceAccount","name":"default","namespace":"debug-lab"}]
+[?2004hhaidarshaikh $ [7mkubectl auth can-i list pods -n debug-lab --as=system:serviceaccount:debug-lab:reporter[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl auth can-i list pods -n debug-lab --as=system:serviceaccount:debug-lab:reporter
+[?2004lno
+[?2004hhaidarshaikh $ [7mgit --no-pager log --oneline -6[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Cgit --no-pager log --oneline -6
+[?2004l[33mff71181[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m Use a valid restart policy for the lab migrate Job
+[33m8a173ea[m Fit lab metrics CPU within the namespace LimitRange
+[33mfef8699[m Bind the lab reporter role to the reporter ServiceAccount
+[33m0e779ed[m Point the lab gateway at the backend in its own namespace
+[33m31436d1[m Give the lab worker a writable cache volume
+[33ma6789a7[m Set PORT for lab workloads to match probes and Services
+[?2004hhaidarshaikh $ [7m./scenario.sh up[27m./scenario.sh up
+[?2004l==> applying cluster environment (cluster-state/)
+limitrange/debug-lab-guardrails unchanged
+namespace/debug-lab unchanged
+==> installing the broken chart
+Release "debug-lab" has been upgraded. Happy Helming!
+NAME: debug-lab
+LAST DEPLOYED: Sat Dec 19 01:57:04 2026
+NAMESPACE: [36mdebug-lab[0m
+STATUS: [32mdeployed[0m
+REVISION: 4
+DESCRIPTION: Upgrade complete
+TEST SUITE: None
+NOTES:
+debug-lab installed into namespace debug-lab.
+
+Goal state:
+  * migrate Job: Completed
+  * backend, gateway, worker, reporter, metrics: all pods Running and 1/1 Ready
+  * gateway /status reports {"self":"ok","backend":"ok",...}
+
+Check your progress at any time:
+  ./scenario.sh verify
+
+Lab is (partially) installed. Investigate with kubectl, fix the chart,
+re-run './scenario.sh up' to apply your fixes, and './scenario.sh verify'
+to check progress.
+[?2004hhaidarshaikh $ [7mkubectl auth can-i list pods -n debug-lab --as=system:serviceaccount:debug-lab:reporter[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl auth can-i list pods -n debug-lab --as=system:serviceaccount:debug-lab:reporter
+[?2004lyes
+[?2004hhaidarshaikh $ [7msleep 30; kubectl -n debug-lab get pods,job[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Csleep 30; kubectl -n debug-lab get pods,job
+[?2004lNAME                            READY   STATUS      RESTARTS   AGE
+pod/backend-7584d7d4cb-vtcpl    1/1     Running     0          4m25s
+pod/gateway-78bfc7844c-snwft    1/1     Running     0          46s
+pod/metrics-57c5895bdf-cgqhx    1/1     Running     0          46s
+pod/migrate-zrzt7               0/1     Completed   0          46s
+pod/reporter-66cfdd58b6-fcj9c   0/1     Running     0          4m25s
+pod/reporter-74bf5fb96-x92xm    0/1     Running     0          9m38s
+pod/worker-765bd9bd4f-t2tw6     1/1     Running     0          4m24s
+
+NAME                STATUS     COMPLETIONS   DURATION   AGE
+job.batch/migrate   Complete   1/1           6s         46s
+[?2004hhaidarshaikh $ [7m./scenario.sh verify[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C./scenario.sh verify
+[?2004l==> verifying goal state in namespace debug-lab
+  [32mPASS[0m  migrate Job completed
+  [32mPASS[0m  deployment backend: 1/1 ready
+  [32mPASS[0m  deployment gateway: 1/1 ready
+  [32mPASS[0m  deployment worker: 1/1 ready
+  [31mFAIL[0m  deployment reporter: 0/1 ready
+  [32mPASS[0m  deployment metrics: 1/1 ready
+  [32mPASS[0m  no pods in CrashLoopBackOff
+  [32mPASS[0m  ServiceAccount debug-lab/reporter can list pods
+  [31mFAIL[0m  backend does not answer on http://backend:8080/healthz
+  [32mPASS[0m  gateway /status reports backend=ok
+  [31mFAIL[0m  reporter /report does not return a pod count
+
+[31m3 check(s) failing[0m, 8 passing. Keep digging — every failure is a symptom.
+[?2004hhaidarshaikh $ [7m./scenario.sh up[27m./scenario.sh up
+[?2004l==> applying cluster environment (cluster-state/)
+limitrange/debug-lab-guardrails unchanged
+namespace/debug-lab unchanged
+==> installing the broken chart
+level=WARN msg="upgrade failed" name=debug-lab error="conflict occurred while applying object debug-lab/reporter apps/v1, Kind=Deployment: Apply failed with 2 conflicts: conflicts with \"kubectl-set\" using apps/v1:\n- .spec.template.spec.containers[name=\"reporter\"].resources.limits.cpu\n- .spec.template.spec.containers[name=\"reporter\"].resources.limits.memory"
+Error: UPGRADE FAILED: conflict occurred while applying object debug-lab/reporter apps/v1, Kind=Deployment: Apply failed with 2 conflicts: conflicts with "kubectl-set" using apps/v1:
+- .spec.template.spec.containers[name="reporter"].resources.limits.cpu
+- .spec.template.spec.containers[name="reporter"].resources.limits.memory
+
+[2mhelm reported an error. That is not your machine misbehaving —[0m
+[2mit is part of the exercise. Read the error; it is evidence.[0m
+
+Lab is (partially) installed. Investigate with kubectl, fix the chart,
+re-run './scenario.sh up' to apply your fixes, and './scenario.sh verify'
+to check progress.
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab logs -l app=reporter --prefix --tail=3[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab logs -l app=reporter --prefix --tail=3
+[?2004l[pod/reporter-55bcdfff75-ggvzs/reporter] 2026/12/18 20:45:40 GET /healthz -> 503 (from 10.244.0.1:35824)
+[pod/reporter-55bcdfff75-ggvzs/reporter] 2026/12/18 20:45:45 pod list failed: parse pod list: unexpected end of JSON input
+[pod/reporter-55bcdfff75-ggvzs/reporter] 2026/12/18 20:45:45 GET /healthz -> 503 (from 10.244.0.1:35832)
+[pod/reporter-5d59579664-j8j2b/reporter] 2026/12/18 20:45:42 pod list failed: parse pod list: unexpected end of JSON input
+[pod/reporter-5d59579664-j8j2b/reporter] 2026/12/18 20:45:42 GET /healthz -> 503 (from 10.244.0.1:33044)
+[pod/reporter-5d59579664-j8j2b/reporter] 2026/12/18 20:45:47 GET /healthz -> 503 (from 10.244.0.1:33052)
+[?2004hhaidarshaikh $ [7mkubectl get --raw '/api/v1/namespaces/debug-lab/pods?limit=100' --as=system:serviceaccount:debug-lab:reporter | wc -c[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl get --raw '/api/v1/namespaces/debug-lab/pods?limit=100' --as=system:serviceaccount:debug-lab:reporter | wc -c
+[?2004l51452
+[?2004hhaidarshaikh $ [7mkubectl create ns rep-empty[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl create ns rep-empty
+[?2004lnamespace/rep-empty created
+[?2004hhaidarshaikh $ [7mkubectl -n rep-empty create role pods-read --verb=get,list --resource=pods[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n rep-empty create role pods-read --verb=get,list --resource=pods
+[?2004lrole.rbac.authorization.k8s.io/pods-read created
+[?2004hhaidarshaikh $ [7mkubectl -n rep-empty create rolebinding pods-read --role=pods-read --serviceaccount=debug-lab:reporter[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n rep-empty create rolebinding pods-read --role=pods-read --serviceaccount=debug-lab:reporter
+[?2004lrolebinding.rbac.authorization.k8s.io/pods-read created
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab run rep-probe --image=docker.io/ebinterview/eb-debug-app:1.0.1 --env=APP_MODE=reporter --env=PORT=8080 --env=NAMESPACE=rep-empty --overrides='{[27m[7m"[27m[7mspec":{"serviceAccountName":"reporter","securityContext":{"runAsNonRoot":true,"runAsUser":65532}}}'[27m[A[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab run rep-probe --image=docker.io/ebinterview/eb-debug-app:1.0.1 --env=APP_MODE=reporter --env=PORT=8080 --env=NAMESPACE=rep-empty --overrides='{"spec":{"serviceAccountName":"reporter","securityContext":{"runAsNonRoot":true,"runAsUser":65532}}}'
+[?2004lpod/rep-probe created
+[?2004hhaidarshaikh $ [7msleep 10; kubectl get --raw '/api/v1/namespaces/debug-lab/pods/rep-probe:8080/proxy/report'; echo[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Csleep 10; kubectl get --raw '/api/v1/namespaces/debug-lab/pods/rep-probe:8080/proxy/report'; echo
+[?2004l{"namespace":"rep-empty","pod":"rep-probe","pods":0}
+
+[?2004hhaidarshaikh $ [7mkubectl -n debug-lab delete pod rep-probe; kubectl delete ns rep-empty[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl -n debug-lab delete pod rep-probe; kubectl delete ns rep-empty
+[?2004lpod "rep-probe" deleted from debug-lab namespace
+namespace "rep-empty" deleted
+[?2004hhaidarshaikh $ [7m./scenario.sh reset[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[C./scenario.sh reset
+[?2004l==> removing the lab
+release "debug-lab" uninstalled
+namespace "debug-lab" deleted
+Removed. Note: this does NOT restore the chart files — use git for that.
+[?2004hhaidarshaikh $ [7m./scenario.sh up[27m./scenario.sh up
+[?2004l==> applying cluster environment (cluster-state/)
+namespace/debug-lab created
+Error from server (NotFound): error when creating "cluster-state/limits.yaml": namespaces "debug-lab" not found
+==> installing the broken chart
+Release "debug-lab" does not exist. Installing it now.
+NAME: debug-lab
+LAST DEPLOYED: Sat Dec 19 02:18:06 2026
+NAMESPACE: [36mdebug-lab[0m
+STATUS: [32mdeployed[0m
+REVISION: 1
+DESCRIPTION: Install complete
+TEST SUITE: None
+NOTES:
+debug-lab installed into namespace debug-lab.
+
+Goal state:
+  * migrate Job: Completed
+  * backend, gateway, worker, reporter, metrics: all pods Running and 1/1 Ready
+  * gateway /status reports {"self":"ok","backend":"ok",...}
+
+Check your progress at any time:
+  ./scenario.sh verify
+
+Lab is (partially) installed. Investigate with kubectl, fix the chart,
+re-run './scenario.sh up' to apply your fixes, and './scenario.sh verify'
+to check progress.
+[?2004hhaidarshaikh $ [7mkubectl apply -f cluster-state/[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Ckubectl apply -f cluster-state/
+[?2004llimitrange/debug-lab-guardrails created
+namespace/debug-lab unchanged
+[?2004hhaidarshaikh $ [7msleep 45; ./scenario.sh verify[27m[C[C[C[C[C[C[C[C[C[C[C[C[C[C[Csleep 45; ./scenario.sh verify
+[?2004l==> verifying goal state in namespace debug-lab
+  [32mPASS[0m  migrate Job completed
+  [32mPASS[0m  deployment backend: 1/1 ready
+  [32mPASS[0m  deployment gateway: 1/1 ready
+  [32mPASS[0m  deployment worker: 1/1 ready
+  [31mFAIL[0m  deployment reporter: 0/1 ready
+  [32mPASS[0m  deployment metrics: 1/1 ready
+  [32mPASS[0m  no pods in CrashLoopBackOff
+  [32mPASS[0m  ServiceAccount debug-lab/reporter can list pods
+  [32mPASS[0m  backend answers on http://backend:8080/healthz
+  [32mPASS[0m  gateway /status reports backend=ok
+  [31mFAIL[0m  reporter /report does not return a pod count
+
+[31m2 check(s) failing[0m, 9 passing. Keep digging — every failure is a symptom.
+[?2004hhaidarshaikh $ exit
+[?2004lexit
+
+Script done on 2026-12-19 02:26:06+05:30 [COMMAND_EXIT_CODE="2"]
