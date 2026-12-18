@@ -46,5 +46,12 @@ spec:
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            # The worker needs a writable cache dir; keep the root filesystem read-only.
+            - name: cache
+              mountPath: /var/cache/app
           resources:
             {{- toYaml .Values.worker.resources | nindent 12 }}
+      volumes:
+        - name: cache
+          emptyDir: {}
