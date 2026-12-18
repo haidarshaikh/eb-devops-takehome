@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+*.tar
+.env
+.env.*
+.DS_Store
+/.tmp/
