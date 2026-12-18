@@ -18,8 +18,10 @@ def main() -> None:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     log(level="info", msg="listening", port=port)
-    server.serve_forever()
-    server.server_close()  # joins in-flight request threads
+    try:
+        server.serve_forever()
+    finally:
+        server.server_close()  # joins in-flight request threads
 
 
 if __name__ == "__main__":

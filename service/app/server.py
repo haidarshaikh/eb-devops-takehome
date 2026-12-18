@@ -4,18 +4,22 @@ import json
 import os
 import socket
 import sys
+import threading
 import time
 from collections.abc import Mapping
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 KEYS = ("APP_NAME", "VERSION")
+_log_lock = threading.Lock()
 
 
 def log(**fields) -> None:
-    # One JSON object per line on stdout; a single write keeps lines from interleaving.
-    sys.stdout.write(json.dumps({"ts": time.time(), **fields}) + "\n")
-    sys.stdout.flush()
+    # One JSON object per line on stdout; the lock stops request threads interleaving lines.
+    line = json.dumps({"ts": time.time(), **fields}) + "\n"
+    with _log_lock:
+        sys.stdout.write(line)
+        sys.stdout.flush()
 
 
 def _read_config_dir(config_dir: str) -> dict[str, str]:
@@ -30,11 +34,14 @@ def _read_config_dir(config_dir: str) -> dict[str, str]:
                 path = os.path.join(base, key)
                 if os.path.isfile(path):
                     with open(path, encoding="utf-8") as f:
-                        found[key] = f.read().strip()
+                        value = f.read().strip()
+                    if value:  # an empty file must not blank out the env value
+                        found[key] = value
             return found
         except FileNotFoundError:
             continue  # old snapshot deleted while reading: resolve "..data" again
-        except OSError:
+        except (OSError, ValueError) as err:  # ValueError: file is not valid UTF-8
+            log(level="warn", msg="config dir unreadable, using env", error=repr(err))
             break
     return {}
 
@@ -51,6 +58,15 @@ class Handler(BaseHTTPRequestHandler):
     timeout = 5  # a slow or idle client cannot hold a thread forever
 
     def do_GET(self) -> None:
+        try:
+            self._route()
+        except (BrokenPipeError, ConnectionResetError):
+            pass  # client went away; nobody to answer
+        except Exception as err:
+            log(level="error", msg="request failed", path=self.path, error=repr(err))
+            self._send_json(500, {"error": "internal"})
+
+    def _route(self) -> None:
         path = urlsplit(self.path).path
         if path == "/healthz":
             self._send_json(200, {"status": "ok"})
