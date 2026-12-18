@@ -13,7 +13,9 @@ spec:
       labels:
         app: migrate
     spec:
-      restartPolicy: Always
+      # Jobs only accept Never or OnFailure. Never keeps each failed pod (and its logs) for debugging;
+      # backoffLimit still retries.
+      restartPolicy: Never
       containers:
         - name: migrate
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
