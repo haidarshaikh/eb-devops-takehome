@@ -212,8 +212,6 @@ symptom; removing the probe or scaling to zero would only make the check lie.
 
 ## How I used AI
 
-<!-- TODO: author to review and personalise -->
-
 I used Claude Code (Anthropic) throughout.
 
 - **Research.** Tool versions, base images, how ConfigMap volume updates and
@@ -236,7 +234,5 @@ I used Claude Code (Anthropic) throughout.
   recording.
 - **Review.** AI review agents checked the Python code, security, chart,
   `setup.sh` and CI; I applied the fixes I agreed with in separate commits.
-- **Writing.** README, `ANSWERS.md` and `FINDINGS.md` were drafted with AI and
-  edited by me.
-
-I can explain and change any part of this submission without the AI.
+- **Writing.** README, `ANSWERS.md` and `FINDINGS.md` were drafted with AI
+  from the real test results and session log, then reviewed by me.
