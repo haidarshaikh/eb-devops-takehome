@@ -24,6 +24,9 @@ spec:
             - name: http
               containerPort: {{ .Values.common.port }}
           env:
+            # The image listens on 8081 unless PORT is set; pin it to the port the probes and Services use.
+            - name: PORT
+              value: {{ .Values.common.port | quote }}
             {{- range $name, $value := .Values.backend.env }}
             - name: {{ $name }}
               value: {{ $value | quote }}
