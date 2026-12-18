@@ -44,7 +44,18 @@ if kind get clusters 2>/dev/null | grep -qx "$CLUSTER"; then
     || die "cluster '$CLUSTER' has no host port 80 mapping; delete it with: kind delete cluster --name $CLUSTER"
   kind export kubeconfig --name "$CLUSTER" >/dev/null
   retry 60 kubectl --context "$CTX" get --raw /readyz >/dev/null 2>&1 || die "API server did not become ready"
+  kubectl --context "$CTX" get nodes -l ingress-ready=true -o name | grep -q . \
+    || die "cluster '$CLUSTER' was created without the ingress config; run: kind delete cluster --name $CLUSTER"
+  if [[ -n "${KIND_NODE_IMAGE:-}" ]]; then
+    echo "note: KIND_NODE_IMAGE is ignored because the cluster already exists"
+  fi
 else
+  # The node binds host ports 80/443; fail early with a clear message instead of a docker error.
+  if command -v ss >/dev/null; then
+    for port in 80 443; do
+      [[ -z "$(ss -ltnH "sport = :$port")" ]] || die "host port $port is already in use; free it before running setup.sh"
+    done
+  fi
   log "Creating kind cluster '$CLUSTER' (ports 80/443 on 127.0.0.1)"
   # syncFrequency 10s: kubelet refreshes ConfigMap volumes faster (default 1m), so live config edits land in ~10-20s.
   kind create cluster --name "$CLUSTER" ${KIND_NODE_IMAGE:+--image "$KIND_NODE_IMAGE"} --wait 120s --config - <<'EOF'
